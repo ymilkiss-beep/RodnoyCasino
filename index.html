@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>TG Super App</title>
+    <style>
+        :root { --tg-theme-bg: #0e1621; --tg-theme-accent: #2ea6ff; }
+        body { font-family: sans-serif; background: var(--tg-theme-bg); color: white; margin: 0; overflow: hidden; touch-action: manipulation; }
+        
+        /* Шапка с балансом */
+        .header { position: fixed; top: 0; width: 100%; padding: 15px; text-align: center; background: rgba(0,0,0,0.2); z-index: 10; border-bottom: 1px solid #2b5278; }
+        #balance-display { font-size: 24px; font-weight: bold; color: #fecb00; }
+
+        /* Контейнер для вкладок */
+        .tabs-container { display: flex; width: 200vw; height: 100vh; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .page { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 60px; box-sizing: border-box; }
+
+        /* СЛОТЫ */
+        .slot-machine { background: #1c2733; padding: 20px; border-radius: 20px; border: 4px solid #2b5278; }
+        .reels { display: flex; gap: 10px; margin-bottom: 20px; }
+        .reel { width: 80px; height: 100px; background: #242f3d; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 45px; overflow: hidden; }
+        .spinning { animation: blur 0.1s infinite; }
+        @keyframes blur { 0% { transform: translateY(-10px); filter: blur(2px); } 50% { transform: translateY(10px); } 100% { transform: translateY(0); } }
+
+        /* КЛИКЕР */
+        .coin { width: 200px; height: 200px; background: radial-gradient(circle, #fecb00 0%, #d4a017 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 80px; cursor: pointer; border: 8px solid #b8860b; box-shadow: 0 0 30px rgba(254, 203, 0, 0.4); transition: transform 0.05s; }
+        .coin:active { transform: scale(0.92); }
+
+        /* Навигация (кнопки снизу) */
+        .nav { position: fixed; bottom: 20px; display: flex; gap: 20px; }
+        .nav-btn { padding: 10px 25px; border-radius: 20px; border: none; background: #242f3d; color: white; cursor: pointer; }
+        .nav-btn.active { background: var(--tg-theme-accent); }
+
+        .btn-spin { padding: 15px 50px; background: #ff3b30; border: none; border-radius: 15px; color: white; font-weight: bold; font-size: 20px; box-shadow: 0 4px 0 #b3261e; }
+        .btn-spin:active { transform: translateY(3px); box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div id="balance-display">💎 0</div>
+    </div>
+
+    <div class="tabs-container" id="main-container">
+        <div class="page" id="slots-page">
+            <div class="slot-machine">
+                <div class="reels">
+                    <div class="reel" id="r1">🎰</div>
+                    <div class="reel" id="r2">🎰</div>
+                    <div class="reel" id="r3">🎰</div>
+                </div>
+            </div>
+            <br>
+            <button class="btn-spin" onclick="spinSlots()">ИГРАТЬ (-20)</button>
+            <p id="slot-msg"></p>
+        </div>
+
+        <div class="page" id="clicker-page">
+            <div class="coin" onclick="clickCoin(event)">💰</div>
+            <p style="margin-top: 20px; color: #aaa;">Жми на монету, чтобы заработать!</p>
+        </div>
+    </div>
+
+    <div class="nav">
+        <button class="nav-btn active" id="btn0" onclick="switchPage(0)">🎰 Слоты</button>
+        <button class="nav-btn" id="btn1" onclick="switchPage(1)">💰 Кликер</button>
+    </div>
+
+    <script>
+        let balance = parseInt(localStorage.getItem('balance')) || 1000;
+        const emojis = ['🍒', '🍋', '💎', '7️⃣', '⭐'];
+
+        function updateDisplay() {
+            document.getElementById('balance-display').innerText = '💎 ' + balance;
+            localStorage.setItem('balance', balance); // Сохраняем баланс
+        }
+
+        function switchPage(idx) {
+            document.getElementById('main-container').style.transform = `translateX(-${idx * 100}vw)`;
+            document.getElementById('btn0').classList.toggle('active', idx === 0);
+            document.getElementById('btn1').classList.toggle('active', idx === 1);
+        }
+
+        function clickCoin(e) {
+            balance += 1;
+            updateDisplay();
+            // Маленький эффект всплывающего числа можно добавить тут
+        }
+
+        function spinSlots() {
+            if (balance < 20) return alert("Мало камней!");
+            balance -= 20;
+            updateDisplay();
+
+            const reels = [document.getElementById('r1'), document.getElementById('r2'), document.getElementById('r3')];
+            reels.forEach(r => r.classList.add('spinning'));
+
+            setTimeout(() => {
+                reels.forEach(r => r.classList.remove('spinning'));
+                const results = [
+                    emojis[Math.floor(Math.random() * emojis.length)],
+                    emojis[Math.floor(Math.random() * emojis.length)],
+                    emojis[Math.floor(Math.random() * emojis.length)]
+                ];
+                
+                reels.forEach((r, i) => r.innerText = results[i]);
+
+                if (results[0] === results[1] && results[1] === results[2]) {
+                    balance += 300;
+                    msg("ДЖЕКПОТ! +300", "#4cd964");
+                } else if (results[0] === results[1] || results[1] === results[2] || results[0] === results[2]) {
+                    balance += 40;
+                    msg("Победа! +40", "#fecb00");
+                } else {
+                    msg("Мимо", "#ff3b30");
+                }
+                updateDisplay();
+            }, 800);
+        }
+
+        function msg(text, color) {
+            const m = document.getElementById('slot-msg');
+            m.innerText = text;
+            m.style.color = color;
+        }
+
+        updateDisplay();
+    </script>
+</body>
+</html>
